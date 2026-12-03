@@ -1,0 +1,38 @@
+name: OpenGrep
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OPENGREP_VERSION: v2.1.0
+  OPENGREP_SHA256: d6a68a84c01a3d8ee933f60847decf1b4d0fd7791a26833b32b95922baf28974
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenGrep
+        run: |
+          curl --fail --silent --show-error --location \
+            --output "$RUNNER_TEMP/opengrep" \
+            "https://github.com/opengrep/opengrep/releases/download/${OPENGREP_VERSION}/opengrep_linux_x86"
+          echo "${OPENGREP_SHA256}  ${RUNNER_TEMP}/opengrep" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/opengrep"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Fetch rules
+        run: |
+          curl --fail --silent --show-error --location \
+            --output "$RUNNER_TEMP/rules.tar.gz" \
+            "https://codeload.github.com/opengrep/opengrep-rules/tar.gz/f1d2b562b414783763fd02a6ed2736eaed622efa"
+          mkdir "$RUNNER_TEMP/rules"
+          tar --extract --gzip --file "$RUNNER_TEMP/rules.tar.gz" --directory "$RUNNER_TEMP/rules" --strip-components 1
+      - name: Scan
+        run: |
+          opengrep scan --config "$RUNNER_TEMP/rules/javascript" --config "$RUNNER_TEMP/rules/typescript" --error .

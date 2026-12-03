@@ -94,7 +94,7 @@ function start(command, args, { cwd, signal, stderr = "pipe", stdout = "ignore",
     env,
     signal,
     killSignal: "SIGINT",
-    stdio: [stdout === "pipe" ? "ignore" : "ignore", stdout, stderr],
+    stdio: ["ignore", stdout, stderr],
   })
   const output = []
   let err = ""
