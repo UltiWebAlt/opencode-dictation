@@ -132,6 +132,16 @@ async function describeLevel(wav, cwd) {
   return ` (input peak ${peak[1]} dB${mean ? `, mean ${mean[1]} dB` : ""})`
 }
 
+// Node 22's promise-based stat does not support throwIfNoEntry.
+async function statIfPresent(path) {
+  try {
+    return await stat(path)
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error
+    return undefined
+  }
+}
+
 // Records until the recorder stops itself, for a fixed duration.
 async function record(wav, seconds, { cwd, signal }) {
   const errors = []
@@ -145,7 +155,7 @@ async function record(wav, seconds, { cwd, signal }) {
       signal,
       stopMs: seconds * 1000,
     }).closed
-    const file = await stat(wav, { throwIfNoEntry: false })
+    const file = await statIfPresent(wav)
     if ((result.code === 0 || result.stopped) && file?.size >= 1024) return
     errors.push(`${command}: ${result.stderr || "no audio captured"}`)
   }
@@ -251,7 +261,7 @@ export async function transcribeRecording(
   const dataHome = process.env.XDG_DATA_HOME || join(homedir(), ".local", "share")
   const defaultModel = join(dataHome, "whisper.cpp", "models", "ggml-base.en-q5_1.bin")
   const modelPath = resolve(cwd, model ?? (process.env.WHISPER_MODEL || defaultModel))
-  if (!(await stat(modelPath, { throwIfNoEntry: false }))?.isFile()) {
+  if (!(await statIfPresent(modelPath))?.isFile()) {
     throw new Error(`Whisper model not found at ${modelPath}. Set WHISPER_MODEL to a local model file.`)
   }
 
@@ -290,7 +300,7 @@ export async function transcribePcm(pcm, { cwd = process.cwd(), model, signal } 
     if (!whisper) throw new Error("Whisper executable not found (whisper-cli).")
     const dataHome = process.env.XDG_DATA_HOME || join(homedir(), ".local", "share")
     const modelPath = resolve(cwd, model ?? (process.env.WHISPER_MODEL || join(dataHome, "whisper.cpp", "models", "ggml-base.en-q5_1.bin")))
-    if (!(await stat(modelPath, { throwIfNoEntry: false }))?.isFile()) {
+    if (!(await statIfPresent(modelPath))?.isFile()) {
       throw new Error(`Whisper model not found at ${modelPath}. Set WHISPER_MODEL to a local model file.`)
     }
     const output = join(dir, "speech")
